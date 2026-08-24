@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>红黑卡牌在线对战</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Microsoft YaHei', sans-serif;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+  min-height: 100vh; color: #fff;
+}
+.container { max-width: 900px; margin: 0 auto; padding: 20px; }
+h1 { text-align: center; font-size: 1.8em; margin: 15px 0; text-shadow: 0 0 20px rgba(255,100,100,0.4); }
+
+#connect-screen { text-align: center; padding: 30px 20px; }
+#connect-screen h2 { color: #f0a060; margin-bottom: 20px; }
+.input-group { margin: 15px 0; }
+.input-group label { display: block; margin-bottom: 8px; color: #ccc; font-size: 0.95em; }
+.input-group input {
+  width: 100%; max-width: 300px; padding: 12px 16px;
+  border-radius: 10px; border: 2px solid rgba(255,255,255,0.2);
+  background: rgba(255,255,255,0.08); color: #fff;
+  font-size: 1.1em; text-align: center; outline: none;
+}
+.input-group input:focus { border-color: #f0a060; }
+.btn {
+  padding: 12px 40px; font-size: 1.05em; font-weight: bold;
+  border: none; border-radius: 25px; cursor: pointer;
+  color: #fff; transition: all 0.3s; margin: 8px;
+}
+.btn-primary { background: linear-gradient(135deg,#f0a060,#e07030); }
+.btn-primary:hover { transform: scale(1.05); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-secondary { background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); }
+.btn-secondary:hover { background: rgba(255,255,255,0.25); }
+
+.room-code {
+  display: inline-block; background: rgba(255,215,0,0.15);
+  border: 2px solid #ffd700; border-radius: 12px;
+  padding: 15px 30px; margin: 15px 0;
+  font-size: 2em; font-weight: bold; color: #ffd700;
+  letter-spacing: 5px;
+}
+
+#color-screen { text-align: center; padding: 30px 20px; display: none; }
+#color-screen h2 { color: #f0a060; margin-bottom: 20px; }
+.color-options { display: flex; justify-content: center; gap: 20px; margin: 25px 0; }
+.color-btn {
+  padding: 20px 40px; font-size: 1.3em; font-weight: bold;
+  border-radius: 15px; cursor: pointer; transition: all 0.3s;
+  border: 3px solid transparent; color: #fff;
+}
+.color-btn.red-btn { background: linear-gradient(135deg,#ff4444,#cc0000); }
+.color-btn.black-btn { background: linear-gradient(135deg,#555,#222); }
+.color-btn:hover { transform: scale(1.08); }
+.color-btn.selected { border-color: #ffd700; box-shadow: 0 0 25px rgba(255,215,0,0.5); }
+.color-btn.disabled { opacity: 0.4; cursor: not-allowed; transform: none !important; }
+
+#game-screen { display: none; }
+.status-bar { text-align: center; padding: 10px; margin: 10px 0; background: rgba(255,255,255,0.06); border-radius: 10px; font-size: 0.95em; color: #f0a060; }
+.score-board { display: flex; justify-content: center; gap: 30px; margin: 15px 0; padding: 12px; background: rgba(255,255,255,0.06); border-radius: 12px; }
+.score-item { text-align: center; }
+.score-item .label { font-size: 1em; margin-bottom: 3px; }
+.score-item .name { font-size: 0.8em; color: #aaa; }
+.score-item .value { font-size: 2.5em; font-weight: bold; }
+.red-score .value { color: #ff4444; }
+.black-score .value { color: #aaa; }
+
+.battle-area { display: flex; justify-content: center; align-items: center; gap: 40px; margin: 25px 0; min-height: 170px; }
+.card-slot {
+  width: 110px; height: 160px; border: 3px dashed rgba(255,255,255,0.25); border-radius: 12px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; transition: all 0.3s;
+}
+.card-slot.red-slot { border-color: rgba(255,68,68,0.4); }
+.card-slot.black-slot { border-color: rgba(170,170,170,0.4); }
+.card-slot .slot-label { font-size: 0.8em; color: #888; margin-bottom: 5px; }
+.card-slot .slot-player { font-size: 0.9em; color: #f0a060; margin-bottom: 8px; }
+.card-slot .card-num { font-size: 3em; font-weight: bold; }
+.card-slot.red-slot .card-num { color: #ff4444; }
+.card-slot.black-slot .card-num { color: #ccc; }
+.card-slot.active-turn { border-width: 4px; }
+.card-slot.red-slot.active-turn { border-color: #ff4444; box-shadow: 0 0 20px rgba(255,68,68,0.3); }
+.card-slot.black-slot.active-turn { border-color: #aaa; box-shadow: 0 0 20px rgba(200,200,200,0.2); }
+.vs-text { font-size: 1.5em; color: #f0a060; font-weight: bold; }
+
+.turn-hint { text-align: center; font-size: 1.1em; margin: 10px 0; padding: 8px 20px; border-radius: 20px; display: inline-block; }
+.turn-hint-wrap { text-align: center; }
+.turn-hint.my-turn { color: #ffd700; background: rgba(255,215,0,0.1); }
+.turn-hint.waiting { color: #888; background: rgba(255,255,255,0.05); }
+
+.result-text { text-align: center; font-size: 1.3em; margin: 10px 0; min-height: 40px; }
+.round-info { text-align: center; color: #f0a060; font-size: 1em; margin: 8px 0; }
+
+.hand-section { margin: 12px 0; padding: 12px; background: rgba(255,255,255,0.04); border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); }
+.hand-section .hand-title { text-align: center; font-size: 0.95em; margin-bottom: 8px; }
+.hand { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px; }
+.card {
+  width: 62px; height: 88px; border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5em; font-weight: bold; cursor: pointer;
+  transition: all 0.2s; border: 2px solid transparent; user-select: none;
+}
+.card:hover { transform: translateY(-8px); }
+.card.red-card { background: linear-gradient(135deg,#ff4444,#cc0000); color: #fff; border-color: #ff6666; }
+.card.red-card:hover { box-shadow: 0 8px 25px rgba(255,68,68,0.4); }
+.card.black-card { background: linear-gradient(135deg,#555,#222); color: #ddd; border-color: #777; }
+.card.black-card:hover { box-shadow: 0 8px 25px rgba(200,200,200,0.2); }
+.card.locked { opacity: 0.35; cursor: not-allowed; transform: none !important; }
+
+.log-area { background: rgba(0,0,0,0.25); border-radius: 12px; padding: 15px; margin: 15px 0; max-height: 200px; overflow-y: auto; border: 1px solid rgba(255,255,255,0.1); }
+.log-area h3 { color: #f0a060; margin-bottom: 10px; font-size: 1em; }
+.log-entry { padding: 4px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.88em; color: #ccc; }
+
+.chat-area { background: rgba(0,0,0,0.25); border-radius: 12px; padding: 12px; margin: 15px 0; border: 1px solid rgba(255,255,255,0.1); }
+.chat-area h3 { color: #f0a060; margin-bottom: 8px; font-size: 1em; }
+.chat-messages { max-height: 120px; overflow-y: auto; margin-bottom: 8px; }
+.chat-msg { font-size: 0.9em; color: #ddd; padding: 3px 0; }
+.chat-msg .chat-name { color: #f0a060; font-weight: bold; }
+.chat-input-row { display: flex; gap: 8px; margin-top: 5px; }
+.chat-input-row input {
+  flex: 1; padding: 8px 12px; border-radius: 8px;
+  border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08);
+  color: #fff; outline: none; font-size: 0.95em;
+}
+.chat-input-row button { padding: 8px 16px; border-radius: 8px; border: none; background: #f0a060; color: #fff; cursor: pointer; font-weight: bold; }
+
+.game-over-overlay { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.85); z-index: 100; justify-content: center; align-items: center; }
+.game-over-overlay.show { display: flex; }
+.game-over-box { background: linear-gradient(135deg,#1a1a2e,#0f3460); border: 2px solid rgba(255,215,0,0.4); border-radius: 20px; padding: 40px 50px; text-align: center; max-width: 420px; width: 90%; box-shadow: 0 0 60px rgba(255,215,0,0.15); }
+.game-over-box .trophy { font-size: 3.5em; margin-bottom: 10px; }
+.game-over-box h2 { font-size: 1.8em; margin: 10px 0; color: #ffd700; }
+.game-over-box .final-score { font-size: 1.3em; margin: 15px 0; color: #ddd; }
+.game-over-box .winner-name { font-size: 1.1em; color: #f0a060; margin: 10px 0; }
+
+.error-msg { background: rgba(255,68,68,0.15); border: 1px solid #ff4444; color: #ff6666; padding: 10px 15px; border-radius: 8px; margin: 10px 0; text-align: center; display: none; }
+
+@media (max-width: 600px) {
+  .battle-area { gap: 15px; }
+  .card-slot { width: 90px; height: 130px; }
+  .card { width: 52px; height: 72px; font-size: 1.2em; }
+  h1 { font-size: 1.4em; }
+  .color-options { flex-direction: column; align-items: center; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>红黑卡牌在线对战</h1>
+
+  <div id="connect-screen">
+    <h2>🎮 开始游戏</h2>
+    <div class="input-group">
+      <label>你的名字</label>
+      <input type="text" id="my-name" placeholder="输入你的名字" maxlength="10" value="">
+    </div>
+    <div>
+      <button class="btn btn-primary" onclick="createRoom()">创建房间</button>
+      <span style="color:#666;margin:0 10px;">或</span>
+      <button class="btn btn-secondary" onclick="showJoinInput()">加入房间</button>
+    </div>
+    <div id="join-input-area" style="display:none;margin-top:20px;">
+      <div class="input-group">
+        <label>输入房间号</label>
+        <input type="text" id="room-code-input" placeholder="6位房间号" maxlength="6" style="letter-spacing:3px;text-transform:uppercase;">
+      </div>
+      <button class="btn btn-primary" onclick="joinRoom()">加入</button>
+    </div>
+    <div class="error-msg" id="connect-error"></div>
+    <div id="waiting-area" style="display:none;margin-top:20px;">
+      <p style="color:#f0a060;margin-bottom:10px;">房间已创建！将房间号告诉朋友：</p>
+      <div class="room-code" id="room-code-display"></div>
+      <p style="color:#888;font-size:0.9em;margin-top:10px;">等待对手加入中...</p>
+    </div>
+  </div>
+
+  <div id="color-screen">
+    <h2>选择你的颜色</h2>
+    <div class="error-msg" id="color-error"></div>
+    <div class="color-options">
+      <div class="color-btn red-btn" id="btn-red" onclick="selectColor('red')">红方</div>
+      <div class="color-btn black-btn" id="btn-black" onclick="selectColor('black')">黑方</div>
+    </div>
+    <p style="color:#888;font-size:0.9em;" id="color-hint">请选择红方或黑方</p>
+  </div>
+
+  <div id="game-screen">
+    <div class="status-bar" id="status-bar">连接中...</div>
+    <div class="score-board">
+      <div class="score-item red-score">
+        <div class="label">红方</div>
+        <div class="name" id="red-name-display"></div>
+        <div class="value" id="red-score">0</div>
+      </div>
+      <div style="display:flex;align-items:center;color:#555;font-size:1.5em;">:</div>
+      <div class="score-item black-score">
+        <div class="label">黑方</div>
+        <div class="name" id="black-name-display"></div>
+        <div class="value" id="black-score">0</div>
+      </div>
+    </div>
+
+    <div class="battle-area">
+      <div class="card-slot red-slot" id="red-slot">
+        <div class="slot-label">红方出牌</div>
+        <div class="slot-player" id="red-slot-player"></div>
+        <div class="card-num" id="red-card-display">?</div>
+      </div>
+      <div class="vs-text">VS</div>
+      <div class="card-slot black-slot" id="black-slot">
+        <div class="slot-label">黑方出牌</div>
+        <div class="slot-player" id="black-slot-player"></div>
+        <div class="card-num" id="black-card-display">?</div>
+      </div>
+    </div>
+
+    <div class="turn-hint-wrap"><div class="turn-hint waiting" id="turn-hint">等待对手...</div></div>
+    <div class="result-text" id="result-text"></div>
+    <div class="round-info" id="round-info">第 1 轮 / 共 9 轮</div>
+
+    <div class="hand-section">
+      <div class="hand-title" id="my-hand-title">我的手牌</div>
+      <div class="hand" id="my-hand"></div>
+    </div>
+    <div class="hand-section">
+      <div class="hand-title" id="opp-hand-title">对手剩余: 9 张</div>
+      <div class="hand" id="opp-hand"></div>
+    </div>
+
+    <div class="chat-area">
+      <h3>💬 聊天</h3>
+      <div class="chat-messages" id="chat-messages"></div>
+      <div class="chat-input-row">
+        <input type="text" id="chat-input" placeholder="说点什么..." onkeydown="if(event.key==='Enter')sendChat()">
+        <button onclick="sendChat()">发送</button>
+      </div>
+    </div>
+
+    <div class="log-area">
+      <h3>📜 对战记录</h3>
+      <div id="log-content"><div style="color:#888;text-align:center;">暂无记录</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="game-over-overlay" id="game-over-overlay">
+  <div class="game-over-box">
+    <div class="trophy" id="go-trophy">🏆</div>
+    <h2 id="go-title">游戏结束</h2>
+    <div class="final-score" id="go-score"></div>
+    <div class="winner-name" id="go-winner"></div>
+    <div style="margin-top:25px;">
+      <button class="btn btn-primary" onclick="location.reload()">再来一局</button>
+    </div>
+  </div>
+</div>
+
+<script>
+let ws = null, myName = '', myColor = null, oppName = '';
+let redPlayerName = '', blackPlayerName = '';
+let redHand = [1,2,3,4,5,6,7,8,9], blackHand = [1,2,3,4,5,6,7,8,9];
+let redScore = 0, blackScore = 0, round = 0, phase = 'idle';
+let logs = [];
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg; el.style.display = 'block';
+  setTimeout(() => el.style.display = 'none', 4000);
+}
+
+function connectServer() {
+  return new Promise((resolve, reject) => {
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${protocol}//${location.host}`;
+    ws = new WebSocket(url);
+    ws.onopen = () => resolve();
+    ws.onerror = () => reject('连接服务器失败，请刷新重试');
+    ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+  });
+}
+
+async function createRoom() {
+  myName = document.getElementById('my-name').value.trim();
+  if (!myName) { showError('connect-error', '请输入你的名字'); return; }
+  try { await connectServer(); ws.send(JSON.stringify({ type: 'create_room', name: myName })); }
+  catch (e) { showError('connect-error', e); }
+}
+
+function showJoinInput() { document.getElementById('join-input-area').style.display = 'block'; }
+
+async function joinRoom() {
+  myName = document.getElementById('my-name').value.trim();
+  const code = document.getElementById('room-code-input').value.trim().toUpperCase();
+  if (!myName) { showError('connect-error', '请输入你的名字'); return; }
+  if (!code) { showError('connect-error', '请输入房间号'); return; }
+  try { await connectServer(); ws.send(JSON.stringify({ type: 'join_room', name: myName, roomId: code })); }
+  catch (e) { showError('connect-error', e); }
+}
+
+function handleMessage(msg) {
+  switch (msg.type) {
+    case 'room_created':
+      document.getElementById('room-code-display').textContent = msg.roomId;
+      document.getElementById('waiting-area').style.display = 'block';
+      break;
+    case 'game_start':
+      document.getElementById('connect-screen').style.display = 'none';
+      document.getElementById('color-screen').style.display = 'block';
+      break;
+    case 'error':
+      if (document.getElementById('color-screen').style.display === 'block') showError('color-error', msg.message);
+      else showError('connect-error', msg.message);
+      break;
+    case 'color_selected':
+      document.getElementById('btn-' + msg.color).classList.add('selected');
+      document.getElementById('btn-' + (msg.color === 'red' ? 'black' : 'red')).classList.add('disabled');
+      document.getElementById('color-hint').textContent = '已选择，等待对手...';
+      break;
+    case 'opponent_selected':
+      document.getElementById('btn-' + msg.color).classList.add('disabled');
+      document.getElementById('color-hint').textContent = '对手已选' + (msg.color === 'red' ? '红方' : '黑方') + '，请选择另一个';
+      break;
+    case 'game_ready':
+      redPlayerName = msg.redPlayer; blackPlayerName = msg.blackPlayer;
+      myColor = myName === redPlayerName ? 'red' : 'black';
+      oppName = myColor === 'red' ? blackPlayerName : redPlayerName;
+      document.getElementById('color-screen').style.display = 'none';
+      document.getElementById('game-screen').style.display = 'block';
+      document.getElementById('red-name-display').textContent = redPlayerName;
+      document.getElementById('black-name-display').textContent = blackPlayerName;
+      document.getElementById('red-slot-player').textContent = redPlayerName;
+      document.getElementById('black-slot-player').textContent = blackPlayerName;
+      phase = 'first-pick';
+      updateTurnHint();
+      renderHands();
+      break;
+    case 'card_played':
+      document.getElementById(msg.color === 'red' ? 'red-card-display' : 'black-card-display').textContent = msg.card;
+      phase = msg.phase;
+      updateTurnHint(); renderHands();
+      break;
+    case 'round_result':
+      document.getElementById('red-card-display').textContent = msg.redCard;
+      document.getElementById('black-card-display').textContent = msg.blackCard;
+      redScore = msg.redScore; blackScore = msg.blackScore; round = msg.round;
+      document.getElementById('red-score').textContent = redScore;
+      document.getElementById('black-score').textContent = blackScore;
+      document.getElementById('result-text').innerHTML = msg.winner === 'red'
+        ? '<span style="color:#ff6666">红方(' + redPlayerName + ') 胜！</span>'
+        : '<span style="color:#ccc">黑方(' + blackPlayerName + ') 胜！</span>';
+      logs.unshift('第' + round + '轮: 红' + msg.redCard + ' vs 黑' + msg.blackCard + ' → ' + (msg.winner === 'red' ? '红方' : '黑方') + '胜');
+      updateLog();
+      renderHands();
+      document.getElementById('round-info').textContent = '第 ' + round + ' 轮 / 共 9 轮';
+      document.getElementById('turn-hint').className = 'turn-hint waiting';
+      document.getElementById('turn-hint').textContent = '等待下一轮...';
+      break;
+    case 'next_round':
+      phase = 'first-pick';
+      document.getElementById('result-text').textContent = '';
+      document.getElementById('red-card-display').textContent = '?';
+      document.getElementById('black-card-display').textContent = '?';
+      document.getElementById('round-info').textContent = '第 ' + msg.round + ' 轮 / 共 9 轮';
+      updateTurnHint(); renderHands();
+      break;
+    case 'game_over':
+      phase = 'finished';
+      const overlay = document.getElementById('game-over-overlay');
+      document.getElementById('go-score').textContent = '红方(' + msg.redPlayer + ') ' + msg.redScore + ' : ' + msg.blackScore + ' 黑方(' + msg.blackPlayer + ')';
+      const trophy = document.getElementById('go-trophy');
+      const title = document.getElementById('go-title');
+      const winner = document.getElementById('go-winner');
+      if (msg.winner === 'red') {
+        trophy.textContent = ''; title.textContent = '红方获胜！'; title.style.color = '#ff4444';
+        winner.textContent = msg.redPlayer + ' 赢得了最终胜利！';
+      } else if (msg.winner === 'black') {
+        trophy.textContent = ''; title.textContent = '黑方获胜！'; title.style.color = '#aaa';
+        winner.textContent = msg.blackPlayer + ' 赢得了最终胜利！';
+      } else {
+        trophy.textContent = '🤝'; title.textContent = '平局！'; title.style.color = '#ffd700';
+        winner.textContent = '双方战平！';
+      }
+      overlay.classList.add('show');
+      break;
+    case 'opponent_left':
+      alert('对手已离开房间'); location.reload();
+      break;
+    case 'chat':
+      addChatMsg(msg.name, msg.text);
+      break;
+  }
+}
+
+function selectColor(color) {
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  myColor = color;
+  ws.send(JSON.stringify({ type: 'select_color', color }));
+  document.getElementById('btn-' + color).classList.add('selected');
+  document.getElementById('btn-' + (color === 'red' ? 'black' : 'red')).classList.add('disabled');
+  document.getElementById('color-hint').textContent = '已选择，等待对手...';
+}
+
+function updateTurnHint() {
+  const hint = document.getElementById('turn-hint');
+  if (phase === 'first-pick') {
+    if (myColor === 'red') {
+      hint.className = 'turn-hint my-turn'; hint.textContent = '轮到你了！请出牌';
+      document.getElementById('red-slot').classList.add('active-turn');
+      document.getElementById('black-slot').classList.remove('active-turn');
+    } else {
+      hint.className = 'turn-hint waiting'; hint.textContent = '等待 ' + redPlayerName + '（红方）出牌...';
+      document.getElementById('red-slot').classList.add('active-turn');
+      document.getElementById('black-slot').classList.remove('active-turn');
+    }
+  } else if (phase === 'second-pick') {
+    if (myColor === 'black') {
+      hint.className = 'turn-hint my-turn'; hint.textContent = '轮到你了！请出牌';
+      document.getElementById('black-slot').classList.add('active-turn');
+      document.getElementById('red-slot').classList.remove('active-turn');
+    } else {
+      hint.className = 'turn-hint waiting'; hint.textContent = '等待 ' + blackPlayerName + '（黑方）出牌...';
+      document.getElementById('black-slot').classList.add('active-turn');
+      document.getElementById('red-slot').classList.remove('active-turn');
+    }
+  }
+}
+
+function renderHands() {
+  const myHand = myColor === 'red' ? redHand : blackHand;
+  const oppCount = (myColor === 'red' ? blackHand : redHand).length;
+  document.getElementById('my-hand-title').textContent = '我的手牌（' + (myColor === 'red' ? '红方' : '黑方') + '）';
+  document.getElementById('opp-hand-title').textContent = '对手剩余: ' + oppCount + ' 张';
+
+  const myContainer = document.getElementById('my-hand');
+  myContainer.innerHTML = '';
+  const canPlay = (phase === 'first-pick' && myColor === 'red') || (phase === 'second-pick' && myColor === 'black');
+
+  myHand.forEach(card => {
+    const el = document.createElement('div');
+    el.className = 'card ' + (myColor === 'red' ? 'red-card' : 'black-card');
+    el.textContent = card;
+    if (!canPlay) el.classList.add('locked');
+    el.onclick = () => { if (canPlay) playCard(card, el); };
+    myContainer.appendChild(el);
+  });
+
+  const oppContainer = document.getElementById('opp-hand');
+  oppContainer.innerHTML = '';
+  for (let i = 0; i < oppCount; i++) {
+    const el = document.createElement('div');
+    el.className = 'card'; el.style.background = 'linear-gradient(135deg,#444,#222)';
+    el.style.color = '#666'; el.style.fontSize = '1.5em'; el.textContent = '?';
+    el.style.cursor = 'default';
+    oppContainer.appendChild(el);
+  }
+}
+
+function playCard(card, el) {
+  ws.send(JSON.stringify({ type: 'play_card', card }));
+  el.classList.add('locked'); el.onclick = null;
+  document.getElementById(myColor === 'red' ? 'red-card-display' : 'black-card-display').textContent = card;
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text || !ws) return;
+  ws.send(JSON.stringify({ type: 'chat', name: myName, text }));
+  addChatMsg(myName, text);
+  input.value = '';
+}
+
+function addChatMsg(name, text) {
+  const container = document.getElementById('chat-messages');
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = '<span class="chat-name">' + name + ':</span> ' + text;
+  container.appendChild(div);
+  container.scrollTop = container.scrollHeight;
+}
+
+function updateLog() {
+  const div = document.getElementById('log-content');
+  if (logs.length === 0) { div.innerHTML = '<div style="color:#888;text-align:center;">暂无记录</div>'; return; }
+  div.innerHTML = logs.map(l => {
+    let cls = l.includes('红方') ? 'win-red' : 'win-black';
+    return '<div class="log-entry"><span class="' + cls + '">' + l + '</span></div>';
+  }).join('');
+}
+</script>
+</body>
+</html>
